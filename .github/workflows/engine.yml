@@ -77,7 +77,8 @@ jobs:
           CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
           CIBW_BEFORE_ALL_LINUX: dnf install -y zlib-devel xz-devel lzo-devel
           CIBW_ENVIRONMENT_LINUX: CMAKE_BUILD_PARALLEL_LEVEL=4
-          CIBW_ENVIRONMENT_MACOS: CMAKE_BUILD_PARALLEL_LEVEL=4 MACOSX_DEPLOYMENT_TARGET=11.0 CMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_TOOLCHAIN }}" SKBUILD_CMAKE_DEFINE="VCPKG_TARGET_TRIPLET=${{ matrix.platform.triplet }};VCPKG_MANIFEST_MODE=OFF"
+          # macOS: CMake 3.x, since OpenTTD 15.3's macOS bundle script uses an install() form CMake 4 rejects (fixed upstream in 16)
+          CIBW_ENVIRONMENT_MACOS: CMAKE_BUILD_PARALLEL_LEVEL=4 MACOSX_DEPLOYMENT_TARGET=11.0 SKBUILD_CMAKE_VERSION='>=3.21,<4' CMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_TOOLCHAIN }}" SKBUILD_CMAKE_DEFINE="VCPKG_TARGET_TRIPLET=${{ matrix.platform.triplet }};VCPKG_MANIFEST_MODE=OFF"
           CIBW_ENVIRONMENT_WINDOWS: CMAKE_BUILD_PARALLEL_LEVEL=4 CMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_TOOLCHAIN }}" SKBUILD_CMAKE_DEFINE="VCPKG_TARGET_TRIPLET=${{ matrix.platform.triplet }};VCPKG_MANIFEST_MODE=OFF"
           CIBW_TEST_REQUIRES: pytest packaging numpy
           CIBW_TEST_COMMAND: pip install --no-deps {project} && pytest -q {project}/tests

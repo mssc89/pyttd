@@ -52,7 +52,7 @@ def _kind(type_name: str) -> str:
         return "vehicle_list"
     if m := re.match(r"EnumBitSet<(\w+),", type_name):
         return f"flags:{m.group(1)}"
-    if re.fullmatch(r"(short |long )?(unsigned )?(char|short|int|long)( int)?", type_name):
+    if set(type_name.split()) <= {"signed", "unsigned", "char", "short", "int", "long"}:
         return "int"
     return f"enum:{type_name}"
 

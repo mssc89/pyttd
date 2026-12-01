@@ -32,10 +32,22 @@ struct RawCommand : ScriptObject {
 template <class T>
 static std::string TypeName()
 {
+#ifdef _MSC_VER
+	/* MSVC: "... __cdecl pyttd_bridge::TypeName<class X>(void)", with class/struct/enum keywords and __int64 for 64-bit integers; brought to the GCC/Clang spelling */
+	std::string_view p = __FUNCSIG__;
+	size_t start = p.find("TypeName<") + 9;
+	std::string name(p.substr(start, p.rfind(">(void)") - start));
+	for (std::string_view word : {"class ", "struct ", "enum "}) {
+		for (size_t i; (i = name.find(word)) != std::string::npos;) name.erase(i, word.size());
+	}
+	for (size_t i; (i = name.find("__int64")) != std::string::npos;) name.replace(i, 7, "long long");
+	return name;
+#else
 	std::string_view p = __PRETTY_FUNCTION__;
 	size_t start = p.find("T = ") + 4;
 	size_t end = p.find_first_of(";]", start);
 	return std::string(p.substr(start, end - start));
+#endif
 }
 
 template <Commands Tcmd>
