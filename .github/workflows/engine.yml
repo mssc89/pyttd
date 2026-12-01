@@ -40,7 +40,7 @@ jobs:
         platform:
           - {name: linux-x86_64, os: ubuntu-latest, arch: x86_64}
           - {name: linux-aarch64, os: ubuntu-24.04-arm, arch: aarch64}
-          - {name: macos-arm64, os: macos-14, arch: arm64, triplet: arm64-osx}
+          - {name: macos-arm64, os: macos-15, arch: arm64, triplet: arm64-osx}
           - {name: macos-x86_64, os: macos-15-intel, arch: x86_64, triplet: x64-osx}
           - {name: windows-x64, os: windows-latest, arch: AMD64, triplet: x64-windows-static}
     name: ${{ matrix.version }} ${{ matrix.platform.name }}
@@ -55,7 +55,7 @@ jobs:
       - name: Prepare OpenTTD ${{ matrix.version }}
         run: python engine/tools/prepare.py --version "${{ matrix.version }}"
 
-      # macOS and Windows link zlib, liblzma and lzo statically from vcpkg, as OpenTTD's own release builds do
+      # macOS and Windows link zlib, liblzma and lzo statically from vcpkg, as OpenTTD's own release builds do; classic mode (VCPKG_MANIFEST_MODE=OFF below), since OpenTTD's vcpkg.json would pull in its whole desktop dependency list
       - name: vcpkg
         if: matrix.platform.triplet
         shell: bash
@@ -77,8 +77,8 @@ jobs:
           CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
           CIBW_BEFORE_ALL_LINUX: dnf install -y zlib-devel xz-devel lzo-devel
           CIBW_ENVIRONMENT_LINUX: CMAKE_BUILD_PARALLEL_LEVEL=4
-          CIBW_ENVIRONMENT_MACOS: CMAKE_BUILD_PARALLEL_LEVEL=4 MACOSX_DEPLOYMENT_TARGET=11.0 CMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_TOOLCHAIN }}" SKBUILD_CMAKE_DEFINE="VCPKG_TARGET_TRIPLET=${{ matrix.platform.triplet }}"
-          CIBW_ENVIRONMENT_WINDOWS: CMAKE_BUILD_PARALLEL_LEVEL=4 CMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_TOOLCHAIN }}" SKBUILD_CMAKE_DEFINE="VCPKG_TARGET_TRIPLET=${{ matrix.platform.triplet }}"
+          CIBW_ENVIRONMENT_MACOS: CMAKE_BUILD_PARALLEL_LEVEL=4 MACOSX_DEPLOYMENT_TARGET=11.0 CMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_TOOLCHAIN }}" SKBUILD_CMAKE_DEFINE="VCPKG_TARGET_TRIPLET=${{ matrix.platform.triplet }};VCPKG_MANIFEST_MODE=OFF"
+          CIBW_ENVIRONMENT_WINDOWS: CMAKE_BUILD_PARALLEL_LEVEL=4 CMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_TOOLCHAIN }}" SKBUILD_CMAKE_DEFINE="VCPKG_TARGET_TRIPLET=${{ matrix.platform.triplet }};VCPKG_MANIFEST_MODE=OFF"
           CIBW_TEST_REQUIRES: pytest packaging numpy
           CIBW_TEST_COMMAND: pip install --no-deps {project} && pytest -q {project}/tests
 
