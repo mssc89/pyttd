@@ -1,12 +1,23 @@
-# build pyttd-engine wheels for every OpenTTD version in engine/versions.toml
+# build and test pyttd-engine wheels for every OpenTTD version in engine/versions.toml (or one, when called by release.yml), on Linux, macOS and Windows; the library from this checkout is tested against each fresh engine
 name: engine
 
 on:
   push:
-    paths: ["engine/**", ".github/workflows/engine.yml"]
+    branches: [main]
+    paths-ignore: ["**.md", "assets/**"]
   pull_request:
-    paths: ["engine/**", ".github/workflows/engine.yml"]
+    paths-ignore: ["**.md", "assets/**"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: OpenTTD version to build (a key of engine/versions.toml)
+        type: string
+        required: true
+
+concurrency:
+  group: engine-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
 
 jobs:
   versions:
@@ -16,7 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: list
-        run: python3 -c "import json, tomllib; print('list=' + json.dumps(list(tomllib.load(open('engine/versions.toml', 'rb'))['openttd'])))" >> "$GITHUB_OUTPUT"
+        env:
+          ONLY: ${{ inputs.version }}
+        run: python3 -c "import json, os, tomllib; v = list(tomllib.load(open('engine/versions.toml', 'rb'))['openttd']); only = os.environ['ONLY']; assert not only or only in v, f'{only} is not in versions.toml'; print('list=' + json.dumps([only] if only else v))" >> "$GITHUB_OUTPUT"
 
   wheels:
     needs: versions
@@ -24,31 +37,54 @@ jobs:
       fail-fast: false
       matrix:
         version: ${{ fromJSON(needs.versions.outputs.list) }}
-        os: [ubuntu-latest]          # later: ubuntu-24.04-arm, macos-14, macos-13, windows-latest
-    runs-on: ${{ matrix.os }}
+        platform:
+          - {name: linux-x86_64, os: ubuntu-latest, arch: x86_64}
+          - {name: linux-aarch64, os: ubuntu-24.04-arm, arch: aarch64}
+          - {name: macos-arm64, os: macos-14, arch: arm64, triplet: arm64-osx}
+          - {name: macos-x86_64, os: macos-15-intel, arch: x86_64, triplet: x64-osx}
+          - {name: windows-x64, os: windows-latest, arch: AMD64, triplet: x64-windows-static}
+    name: ${{ matrix.version }} ${{ matrix.platform.name }}
+    runs-on: ${{ matrix.platform.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
+
       - name: Prepare OpenTTD ${{ matrix.version }}
         run: python engine/tools/prepare.py --version "${{ matrix.version }}"
+
+      # macOS and Windows link zlib, liblzma and lzo statically from vcpkg, as OpenTTD's own release builds do
+      - name: vcpkg
+        if: matrix.platform.triplet
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          if [ "$RUNNER_OS" = Windows ]; then "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics; else "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics; fi
+          "$RUNNER_TEMP/vcpkg/vcpkg" install zlib liblzma lzo --triplet ${{ matrix.platform.triplet }}
+          echo "VCPKG_TOOLCHAIN=$(cygpath -m "$RUNNER_TEMP/vcpkg/scripts/buildsystems/vcpkg.cmake" 2>/dev/null || echo "$RUNNER_TEMP/vcpkg/scripts/buildsystems/vcpkg.cmake")" >> "$GITHUB_ENV"
+
       - uses: pypa/cibuildwheel@v2.23
         with:
           package-dir: engine
           output-dir: wheelhouse
         env:
           CIBW_BUILD: "cp312-*"
-          CIBW_ARCHS_LINUX: x86_64
+          CIBW_ARCHS: ${{ matrix.platform.arch }}
           CIBW_SKIP: "*-musllinux_*"
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
+          CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
           CIBW_BEFORE_ALL_LINUX: dnf install -y zlib-devel xz-devel lzo-devel
-          CIBW_ENVIRONMENT: CMAKE_BUILD_PARALLEL_LEVEL=4
+          CIBW_ENVIRONMENT_LINUX: CMAKE_BUILD_PARALLEL_LEVEL=4
+          CIBW_ENVIRONMENT_MACOS: CMAKE_BUILD_PARALLEL_LEVEL=4 MACOSX_DEPLOYMENT_TARGET=11.0 CMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_TOOLCHAIN }}" SKBUILD_CMAKE_DEFINE="VCPKG_TARGET_TRIPLET=${{ matrix.platform.triplet }}"
+          CIBW_ENVIRONMENT_WINDOWS: CMAKE_BUILD_PARALLEL_LEVEL=4 CMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_TOOLCHAIN }}" SKBUILD_CMAKE_DEFINE="VCPKG_TARGET_TRIPLET=${{ matrix.platform.triplet }}"
           CIBW_TEST_REQUIRES: pytest packaging numpy
-          # the library from this checkout against the freshly built engine
           CIBW_TEST_COMMAND: pip install --no-deps {project} && pytest -q {project}/tests
+
       - uses: actions/upload-artifact@v4
         with:
-          name: engine-${{ matrix.version }}-${{ matrix.os }}
+          name: engine-${{ matrix.version }}-${{ matrix.platform.name }}
           path: wheelhouse/*.whl
 
   sdist:

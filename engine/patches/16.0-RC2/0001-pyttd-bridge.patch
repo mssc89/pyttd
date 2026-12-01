@@ -194,3 +194,20 @@ diff --git a/src/openttd.cpp b/src/openttd.cpp
  
  	NetworkOnGameStart();
  
+diff --git a/src/fileio.cpp b/src/fileio.cpp
+--- a/src/fileio.cpp
++++ b/src/fileio.cpp
+@@ -929,9 +929,13 @@
+  * @param exe the path from the current path to the executable
+  * @param only_local_path Whether we shouldn't fill searchpaths with global folders.
+  */
++/** set by an embedder (the pyttd bridge) whose data files are not next to the process's executable, e.g. python.exe on Windows */
++std::string _external_binary_dir;
++
+ void DeterminePaths(std::string_view exe, bool only_local_path)
+ {
+ 	DetermineBasePaths(exe);
++	if (!_external_binary_dir.empty()) _searchpaths[Searchpath::BinaryDir] = _external_binary_dir;
+ 	FillValidSearchPaths(only_local_path);
+ 
+ #ifdef USE_XDG

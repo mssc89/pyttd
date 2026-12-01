@@ -1,0 +1,72 @@
+# publish to PyPI when a GitHub release is published: tag "engine-<package version>" (e.g. engine-15.3.0) releases pyttd-engine for that OpenTTD version, tag "v<version>" (e.g. v2.0.0) releases pyttd; PyPI trusts this workflow (trusted publishing), no token needed
+name: release
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      kind: ${{ steps.plan.outputs.kind }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        shell: python
+        run: |
+          import os, sys, tomllib
+          tag = os.environ["TAG"]
+          out = open(os.environ["GITHUB_OUTPUT"], "a")
+          if tag.startswith("engine-"):
+              package = tag.removeprefix("engine-")
+              table = tomllib.load(open("engine/versions.toml", "rb"))["openttd"]
+              match = [v for v, pin in table.items() if pin["package"] == package]
+              if not match:
+                  sys.exit(f"no OpenTTD version in engine/versions.toml has package = {package!r}")
+              print(f"kind=engine\nversion={match[0]}", file=out)
+          elif tag.startswith("v"):
+              version = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
+              if tag[1:] != version:
+                  sys.exit(f"tag {tag} does not match pyproject.toml version {version}")
+              print(f"kind=library\nversion={version}", file=out)
+          else:
+              sys.exit(f"tag {tag} is neither engine-<version> nor v<version>")
+
+  engine:
+    needs: plan
+    if: needs.plan.outputs.kind == 'engine'
+    uses: ./.github/workflows/engine.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+
+  library:
+    needs: plan
+    if: needs.plan.outputs.kind == 'library'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run build -o dist
+      - run: pipx run twine check dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: library
+          path: dist/*
+
+  publish:
+    needs: [plan, engine, library]
+    if: always() && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: ls -l dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -19,6 +19,12 @@ add_custom_command(OUTPUT ${API_GENERATED}
     COMMENT "Generating Python bindings for the AI API"
 )
 
+# MSVC: use OpenTTD's C runtime (static /MT with a -static vcpkg triplet) for our module and nanobind's library too, or they don't link together
+get_target_property(PYTTD_MSVC_RUNTIME openttd_lib MSVC_RUNTIME_LIBRARY)
+if(PYTTD_MSVC_RUNTIME)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "${PYTTD_MSVC_RUNTIME}")
+endif()
+
 # one stable-ABI (abi3) module serves every Python version from 3.12 on
 nanobind_add_module(_openttd NB_STATIC STABLE_ABI
     agent.cpp

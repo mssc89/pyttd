@@ -47,6 +47,8 @@
 
 /** set while a NewGRF scan is pending (openttd.cpp); start-up is only done after it */
 extern bool _request_newgrf_scan;
+/** our hook in fileio.cpp: where OpenTTD looks for its data files instead of next to the process's executable (python.exe on Windows) */
+extern std::string _external_binary_dir;
 
 namespace pyttd_bridge {
 
@@ -226,7 +228,12 @@ void Start(const std::string &binary_path, const std::vector<std::string> &args,
 		_hand_off.realtime = realtime;
 	}
 
-	std::vector<std::string> argv = { binary_path, "-v", "rl", "-s", "null", "-m", "null", "-b", "null" };
+	/* OpenTTD finds its data files through our fileio.cpp hook, on every platform: next to the process's executable is python's own directory */
+	std::string data_dir = FS2OTTD(std::filesystem::path(OTTD2FS(binary_path)).parent_path().native());
+	if (!data_dir.empty() && data_dir.back() != PATHSEPCHAR) data_dir += PATHSEPCHAR;
+	_external_binary_dir = data_dir;
+
+	std::vector<std::string> argv = { "openttd", "-v", "rl", "-s", "null", "-m", "null", "-b", "null" };
 	argv.insert(argv.end(), args.begin(), args.end());
 
 	_hand_off.thread = std::thread([argv = std::move(argv)]() mutable {
