@@ -6,7 +6,7 @@ Finally, a way to play [OpenTTD](https://www.openttd.org) from Python. A real Op
 pip install pyttd
 ```
 
-Linux (x86_64) for now; Python 3.12+.
+Linux (x86_64, aarch64), macOS (Apple silicon, Intel) and Windows (x64); Python 3.12+.
 
 ```python
 import pyttd
