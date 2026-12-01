@@ -1,0 +1,196 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -472,3 +472,9 @@
+ endif()
+ 
+ include(InstallAndPackage)
++
++if(OPTION_PYTHON_MODULE)
++    # last, so that the bridge inherits every definition OpenTTD's own code is compiled with (WITH_ASSERT changes the layout of pools, for one)
++    set(PYTTD_BRIDGE_SOURCE_DIR "${CMAKE_SOURCE_DIR}/../bridge" CACHE PATH "Source directory of the pyttd bridge Python module")
++    add_subdirectory(${PYTTD_BRIDGE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/bridge)
++endif()
+diff --git a/cmake/Options.cmake b/cmake/Options.cmake
+--- a/cmake/Options.cmake
++++ b/cmake/Options.cmake
+@@ -57,6 +57,7 @@
+     option(OPTION_DEDICATED "Build dedicated server only (no GUI)" OFF)
+     option(OPTION_INSTALL_FHS "Install with Filesystem Hierarchy Standard folders" ${DEFAULT_OPTION_INSTALL_FHS})
+     option(OPTION_USE_ASSERTS "Use assertions; leave enabled for nightlies, betas, and RCs" ON)
++    option(OPTION_PYTHON_MODULE "Build the _openttd Python extension module (pyttd bridge)" OFF)
+     option(OPTION_USE_NSIS "Use NSIS to create windows installer; enable only for stable releases" OFF)
+     option(OPTION_TOOLS_ONLY "Build only tools target" OFF)
+     option(OPTION_DOCS_ONLY "Build only docs target" OFF)
+diff --git a/src/ai/ai.hpp b/src/ai/ai.hpp
+--- a/src/ai/ai.hpp
++++ b/src/ai/ai.hpp
+@@ -149,4 +149,7 @@
+ 	static std::unique_ptr<AIScannerLibrary> scanner_library; ///< ScriptScanner instance that is used to find AI Libraries
+ };
+ 
++/** receives AI events on network clients, where AI::NewEvent and AI::BroadcastNewEvent otherwise drop them; used by scripts that drive a human company from outside the AI framework (pyttd bridge). The event is reference counted; take a reference to keep it */
++extern void (*_external_ai_event)(CompanyID company, ScriptEvent *event);
++
+ #endif /* AI_HPP */
+diff --git a/src/ai/ai_core.cpp b/src/ai/ai_core.cpp
+--- a/src/ai/ai_core.cpp
++++ b/src/ai/ai_core.cpp
+@@ -228,12 +228,15 @@
+ 	}
+ }
+ 
++void (*_external_ai_event)(CompanyID company, ScriptEvent *event) = nullptr;
++
+ /* static */ void AI::NewEvent(CompanyID company, ScriptEvent *event)
+ {
+ 	ScriptObjectRef counter(event);
+ 
+-	/* Clients should ignore events */
++	/* clients should ignore events, unless a script drives a company from outside the AI framework */
+ 	if (_networking && !_network_server) {
++		if (_external_ai_event != nullptr) _external_ai_event(company, event);
+ 		return;
+ 	}
+ 
+@@ -251,8 +254,13 @@
+ {
+ 	ScriptObjectRef counter(event);
+ 
+-	/* Clients should ignore events */
++	/* clients should ignore events, unless a script drives a company from outside the AI framework */
+ 	if (_networking && !_network_server) {
++		if (_external_ai_event != nullptr) {
++			for (CompanyID c = CompanyID::Begin(); c < MAX_COMPANIES; ++c) {
++				if (c != skip_company) _external_ai_event(c, event);
++			}
++		}
+ 		return;
+ 	}
+ 
+diff --git a/src/ai/ai_instance.cpp b/src/ai/ai_instance.cpp
+--- a/src/ai/ai_instance.cpp
++++ b/src/ai/ai_instance.cpp
+@@ -97,6 +97,8 @@
+ 	return (ScriptInfo *)AI::FindLibrary(library, version);
+ }
+ 
++CommandCallbackData *_external_ai_callback = nullptr;
++
+ /**
+  * DoCommand callback function for all commands executed by AIs.
+  * @param cmd cmd as given to DoCommandPInternal.
+@@ -113,7 +115,12 @@
+ 	 * when the company does not exist anymore.
+ 	 */
+ 	const Company *c = Company::GetIfValid(_current_company);
+-	if (c == nullptr || c->ai_instance == nullptr) return;
++	if (c == nullptr) return;
++	if (c->ai_instance == nullptr) {
++		/* a script driving a human company from outside the AI framework (pyttd bridge network client) */
++		if (_external_ai_callback != nullptr) _external_ai_callback(cmd, result, data, std::move(result_data));
++		return;
++	}
+ 
+ 	if (c->ai_instance->DoCommandCallback(result, data, std::move(result_data), cmd)) {
+ 		c->ai_instance->Continue();
+diff --git a/src/script/script_cmd.h b/src/script/script_cmd.h
+--- a/src/script/script_cmd.h
++++ b/src/script/script_cmd.h
+@@ -13,6 +13,10 @@
+ #include "../command_type.h"
+ 
+ CommandCallbackData CcAI;
++
++/** receives CcAI callbacks for companies that have no AI instance, i.e. scripts that drive a human company from outside the AI framework (pyttd bridge). Reusing CcAI keeps the network callback index unchanged, so such clients stay compatible with vanilla servers */
++extern CommandCallbackData *_external_ai_callback;
++
+ CommandCallbackData CcGame;
+ 
+ #endif /* SCRIPT_CMD_H */
+diff --git a/src/script/api/script_object.hpp b/src/script/api/script_object.hpp
+--- a/src/script/api/script_object.hpp
++++ b/src/script/api/script_object.hpp
+@@ -410,6 +410,9 @@
+ 	}
+ }
+ 
++/** observes every command a script executes (not cost estimates), with the company it acts for, its serialised arguments and its result; used by pyttd bridge to record what scripts do. On network clients the result is that of sending the command */
++extern void (*_script_command_observer)(CompanyID company, Commands cmd, const CommandDataBuffer &args, const CommandCost &res);
++
+ template <Commands Tcmd, typename Tret, typename... Targs>
+ bool ScriptObject::ScriptDoCommandHelper<Tcmd, Tret(*)(DoCommandFlags, Targs...)>::Execute(Script_SuspendCallbackProc *callback, std::tuple<Targs...> args)
+ {
+@@ -437,6 +440,14 @@
+ 	/* Try to perform the command. */
+ 	Tret res = ::Command<Tcmd>::Unsafe((StringID)0, (!asynchronous && networking) ? ScriptObject::GetDoCommandCallback() : nullptr, false, estimate_only, tile, args);
+ 
++	if (!estimate_only && _script_command_observer != nullptr) {
++		if constexpr (std::is_same_v<Tret, CommandCost>) {
++			_script_command_observer(_current_company, Tcmd, EndianBufferWriter<CommandDataBuffer>::FromValue(args), res);
++		} else {
++			_script_command_observer(_current_company, Tcmd, EndianBufferWriter<CommandDataBuffer>::FromValue(args), std::get<0>(res));
++		}
++	}
++
+ 	if constexpr (std::is_same_v<Tret, CommandCost>) {
+ 		return ScriptObject::DoCommandProcessResult(res, callback, estimate_only, asynchronous);
+ 	} else {
+diff --git a/src/script/api/script_object.cpp b/src/script/api/script_object.cpp
+--- a/src/script/api/script_object.cpp
++++ b/src/script/api/script_object.cpp
+@@ -257,6 +257,8 @@
+ 	return ScriptObject::GetActiveInstance().GetDoCommandCallback();
+ }
+ 
++void (*_script_command_observer)(CompanyID company, Commands cmd, const CommandDataBuffer &args, const CommandCost &res) = nullptr;
++
+ /* static */ std::tuple<bool, bool, bool, bool> ScriptObject::DoCommandPrep()
+ {
+ 	if (!ScriptObject::CanSuspend()) {
+diff --git a/src/saveload/afterload.cpp b/src/saveload/afterload.cpp
+--- a/src/saveload/afterload.cpp
++++ b/src/saveload/afterload.cpp
+@@ -73,6 +73,8 @@
+ #include "../safeguards.h"
+ 
+ extern Company *DoStartupNewCompany(bool is_ai, CompanyID company = CompanyID::Invalid());
++
++bool _load_without_startup_company = false;
+ extern void ClearOldOrders();
+ 
+ /**
+@@ -3449,7 +3451,7 @@
+ 	 *  a company does not exist yet. So create one here.
+ 	 * 1 exception: network-games. Those can have 0 companies
+ 	 *   But this exception is not true for non-dedicated network servers! */
+-	if (!_networking || (_networking && _network_server && !_network_dedicated)) {
++	if (!_load_without_startup_company && (!_networking || (_networking && _network_server && !_network_dedicated))) {
+ 		CompanyID first_human_company = GetFirstPlayableCompanyID();
+ 		if (!Company::IsValidID(first_human_company)) {
+ 			Company *c = DoStartupNewCompany(false, first_human_company);
+diff --git a/src/saveload/saveload.h b/src/saveload/saveload.h
+--- a/src/saveload/saveload.h
++++ b/src/saveload/saveload.h
+@@ -1325,6 +1325,9 @@
+ 	for (; length != 0; length--) SlReadByte();
+ }
+ 
++/** embedders: when set, loading a game does not create a company for the local player (e.g. headless play) */
++extern bool _load_without_startup_company;
++
+ /**
+  * Default handler for saving/loading a vector to/from disk.
+  *
+diff --git a/src/openttd.cpp b/src/openttd.cpp
+--- a/src/openttd.cpp
++++ b/src/openttd.cpp
+@@ -835,7 +835,7 @@
+ {
+ 	/* Update the local company for a loaded game. It is either the first available company
+ 	 * or in the case of a dedicated server, a spectator */
+-	SetLocalCompany(dedicated_server ? COMPANY_SPECTATOR : GetFirstPlayableCompanyID(), true);
++	SetLocalCompany(dedicated_server || _load_without_startup_company ? COMPANY_SPECTATOR : GetFirstPlayableCompanyID(), true);
+ 
+ 	NetworkOnGameStart();
+ 

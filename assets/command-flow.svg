@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1007 706" width="1007" height="706" role="img" aria-label="One pyttd command on a multiplayer server: in tick t your code calls the Script API through pyttd and the bridge, and OpenTTD sends the command to the server; in tick F the server&#x27;s echo arrives, the client executes the command and the result returns to Python. A command issued too early raises BlockingIOError and pyttd waits and retries.">
+<style>
+.bg { fill: #ffffff; }
+.fg { fill: #1a2026; } .muted { fill: #5a6570; }
+.ln { stroke: #1a2026; } .life { stroke: #b9c2ca; } .frame { stroke: #5a6570; } .axis { stroke: #5a6570; }
+.py { fill: #e2edf6; stroke: #2c6a9a; } .ot { fill: #f6e9da; stroke: #a85d17; } .hi { fill: #f1e6f8; stroke: #7d3fa8; }
+.net { stroke: #7d3fa8; } .nett { fill: #7d3fa8; } .ah { fill: #1a2026; } .ahn { fill: #7d3fa8; }
+@media (prefers-color-scheme: dark) {
+  .bg { fill: #0d1117; }
+  .fg { fill: #e2e7eb; } .muted { fill: #94a1ac; }
+  .ln { stroke: #e2e7eb; } .life { stroke: #3a4550; } .frame { stroke: #94a1ac; } .axis { stroke: #94a1ac; }
+  .py { fill: #182a3a; stroke: #78b4e4; } .ot { fill: #33261a; stroke: #e6a05c; } .hi { fill: #2c1f37; stroke: #c995ee; }
+  .net { stroke: #c995ee; } .nett { fill: #c995ee; } .ah { fill: #e2e7eb; } .ahn { fill: #c995ee; }
+}
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; }
+.mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+.b { font-weight: 600; }
+.small { font-size: 12px; }
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="ah"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="ahn"/></marker></defs>
+<rect width="1007" height="706" rx="8" class="bg"/>
+<rect x="79" y="12" width="152" height="34" rx="5" class="py" stroke-width="1.5"/>
+<text x="155" y="34" class="fg b" text-anchor="middle">Your code</text>
+<line x1="155" y1="46" x2="155" y2="690" class="life" stroke-width="1.2" stroke-dasharray="3 4"/>
+<rect x="269" y="12" width="152" height="34" rx="5" class="py" stroke-width="1.5"/>
+<text x="345" y="34" class="fg b" text-anchor="middle">pyttd</text>
+<line x1="345" y1="46" x2="345" y2="690" class="life" stroke-width="1.2" stroke-dasharray="3 4"/>
+<rect x="459" y="12" width="152" height="34" rx="5" class="ot" stroke-width="1.5"/>
+<text x="535" y="34" class="fg b" text-anchor="middle">bridge</text>
+<line x1="535" y1="46" x2="535" y2="690" class="life" stroke-width="1.2" stroke-dasharray="3 4"/>
+<rect x="649" y="12" width="152" height="34" rx="5" class="ot" stroke-width="1.5"/>
+<text x="725" y="34" class="fg b" text-anchor="middle">OpenTTD (client)</text>
+<line x1="725" y1="46" x2="725" y2="690" class="life" stroke-width="1.2" stroke-dasharray="3 4"/>
+<rect x="839" y="12" width="152" height="34" rx="5" class="hi" stroke-width="1.5"/>
+<text x="915" y="34" class="fg b" text-anchor="middle">Server</text>
+<line x1="915" y1="46" x2="915" y2="690" class="life" stroke-width="1.2" stroke-dasharray="3 4"/>
+<rect x="79" y="484" width="912" height="206" rx="4" class="frame" fill="none" stroke-width="1"/>
+<rect x="83" y="488" width="362" height="18" class="bg"/>
+<text x="89" y="501" class="muted small" text-anchor="start">if the next command comes too early (AI command rate)</text>
+<line x1="54" y1="538" x2="70" y2="538" class="axis" stroke-width="1.5"/>
+<text x="48" y="542" class="fg mono b" text-anchor="end">F+1</text>
+<line x1="54" y1="676" x2="70" y2="676" class="axis" stroke-width="1.5"/>
+<text x="48" y="680" class="fg mono b" text-anchor="end">F+N</text>
+<path d="M54 52 H62 V218 H54" class="axis" fill="none" stroke-width="1.5"/>
+<text x="48" y="135" class="fg mono b" text-anchor="end">t</text>
+<text x="48" y="151" class="muted small" text-anchor="end">one tick</text>
+<path d="M54 312 H62 V480 H54" class="axis" fill="none" stroke-width="1.5"/>
+<text x="48" y="401" class="fg mono b" text-anchor="end">F</text>
+<line x1="62" y1="218" x2="62" y2="312" class="axis" stroke-width="1.5" stroke-dasharray="2 4"/>
+<text x="48" y="269" class="muted mono" text-anchor="end">t+1…</text>
+<line x1="62" y1="480" x2="62" y2="690" class="axis" stroke-width="1.5" stroke-dasharray="2 4"/>
+<text x="48" y="34" class="muted small" text-anchor="end">tick</text>
+<line x1="161" y1="72" x2="337" y2="72" class="ln" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="165" y="66" class="fg mono" text-anchor="start">AIRoad.BuildRoad(a, b)</text>
+<line x1="351" y1="102" x2="527" y2="102" class="ln" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="355" y="96" class="fg mono" text-anchor="start">set_agent(c); call</text>
+<line x1="541" y1="132" x2="717" y2="132" class="ln" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="545" y="126" class="fg mono" text-anchor="start">ScriptRoad::BuildRoad</text>
+<rect x="719" y="142" width="12" height="40" class="ot" stroke-width="1"/>
+<text x="711" y="157" class="fg" text-anchor="end">tests it locally, sends it;</text>
+<text x="711" y="173" class="fg" text-anchor="end">the script suspends</text>
+<line x1="731" y1="210" x2="907" y2="210" class="net" stroke-width="1.5" marker-end="url(#an)"/>
+<text x="735" y="204" class="nett small" text-anchor="start">command packet</text>
+<rect x="909" y="220" width="12" height="40" class="hi" stroke-width="1"/>
+<text x="901" y="235" class="fg" text-anchor="end">schedules it for frame F,</text>
+<text x="901" y="251" class="fg" text-anchor="end">for every client</text>
+<text x="521" y="282" class="muted small" text-anchor="end">the bridge waits for the echo;</text>
+<text x="521" y="298" class="muted small" text-anchor="end">the game loop keeps running</text>
+<line x1="909" y1="334" x2="733" y2="334" class="net" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#an)"/>
+<text x="905" y="328" class="nett small" text-anchor="end">echo: frame F</text>
+<rect x="719" y="344" width="12" height="40" class="ot" stroke-width="1"/>
+<text x="711" y="359" class="fg" text-anchor="end">executes it in frame F;</text>
+<text x="711" y="375" class="fg" text-anchor="end">CcAI hook</text>
+<line x1="719" y1="412" x2="543" y2="412" class="ln" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="715" y="406" class="fg mono" text-anchor="end">result</text>
+<line x1="529" y1="442" x2="353" y2="442" class="ln" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="525" y="436" class="fg mono" text-anchor="end">True</text>
+<line x1="339" y1="472" x2="163" y2="472" class="ln" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="335" y="466" class="fg mono" text-anchor="end">True</text>
+<line x1="161" y1="538" x2="337" y2="538" class="ln" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="165" y="532" class="fg mono" text-anchor="start">next command</text>
+<line x1="351" y1="568" x2="527" y2="568" class="ln" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="355" y="562" class="fg mono" text-anchor="start">call</text>
+<line x1="529" y1="598" x2="353" y2="598" class="ln" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text x="525" y="592" class="fg mono" text-anchor="end">BlockingIOError</text>
+<rect x="339" y="608" width="12" height="40" class="py" stroke-width="1"/>
+<text x="359" y="623" class="fg" text-anchor="start">auto_wait: wait for the</text>
+<text x="359" y="639" class="fg" text-anchor="start">next ticks, then retry</text>
+<line x1="351" y1="676" x2="527" y2="676" class="ln" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="355" y="670" class="fg mono" text-anchor="start">call again, as above</text>
+</svg>

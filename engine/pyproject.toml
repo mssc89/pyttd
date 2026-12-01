@@ -1,0 +1,49 @@
+[build-system]
+requires = ["scikit-build-core>=0.11", "nanobind>=2.4"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "pyttd-engine"
+# OpenTTD version + build number (15.3.x are builds of OpenTTD 15.3): written to VERSION by tools/prepare.py from versions.toml
+dynamic = ["version"]
+description = "OpenTTD built as a Python extension module, for pyttd"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "GPL-2.0-only"
+license-files = ["openttd/COPYING.md"]
+classifiers = [
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3",
+    "Topic :: Games/Entertainment :: Simulation",
+]
+
+[project.urls]
+OpenTTD = "https://www.openttd.org"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+# OpenTTD's own CMake project, prepared by tools/prepare.py; it builds ../bridge
+cmake.source-dir = "openttd"
+cmake.build-type = "Release"
+build-dir = "build/{wheel_tag}"
+build.targets = ["_openttd"]
+install.components = ["pyttd_engine"]
+install.strip = true
+wheel.packages = ["src/pyttd_engine"]
+metadata.version.provider = "scikit_build_core.metadata.regex"
+metadata.version.input = "VERSION"
+metadata.version.regex = '(?P<value>\S+)'
+
+wheel.py-api = "cp312"
+sdist.include = ["openttd", "bridge", "patches", "tools", "versions.toml", "VERSION"]
+sdist.exclude = ["build", ".cache"]
+
+[tool.scikit-build.cmake.define]
+OPTION_PYTHON_MODULE = "ON"
+OPTION_DEDICATED = "ON"
+# OpenTTD's objects are linked into a shared module
+CMAKE_POSITION_INDEPENDENT_CODE = "ON"
+# no libcurl (content downloads fall back to OpenTTD's TCP protocol), no PNG screenshots, no crash reporter: fewer shared libraries to bundle
+CMAKE_DISABLE_FIND_PACKAGE_CURL = "ON"
+CMAKE_DISABLE_FIND_PACKAGE_PNG = "ON"
+CMAKE_DISABLE_FIND_PACKAGE_unofficial-breakpad = "ON"

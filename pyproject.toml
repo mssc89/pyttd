@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pyttd"
+version = "2.0.0.dev0"
+description = "Play OpenTTD from Python: a real OpenTTD engine, driven through the AI Script API"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["pyttd-engine>=15.3", "numpy>=1.26", "packaging>=23"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Games/Entertainment :: Simulation",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Operating System :: POSIX :: Linux",
+]
+
+[project.urls]
+Source = "https://github.com/mssc89/pyttd"
+"AI API" = "https://docs.openttd.org/ai-api/"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pyttd"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/pyttd", "tests", "examples", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

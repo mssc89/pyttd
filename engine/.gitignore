@@ -1,0 +1,5 @@
+/openttd/
+/build/
+/.cache/
+/dist/
+/VERSION

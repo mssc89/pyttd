@@ -1,0 +1,69 @@
+# build pyttd-engine wheels for every OpenTTD version in engine/versions.toml
+name: engine
+
+on:
+  push:
+    paths: ["engine/**", ".github/workflows/engine.yml"]
+  pull_request:
+    paths: ["engine/**", ".github/workflows/engine.yml"]
+  workflow_dispatch:
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: python3 -c "import json, tomllib; print('list=' + json.dumps(list(tomllib.load(open('engine/versions.toml', 'rb'))['openttd'])))" >> "$GITHUB_OUTPUT"
+
+  wheels:
+    needs: versions
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.versions.outputs.list) }}
+        os: [ubuntu-latest]          # later: ubuntu-24.04-arm, macos-14, macos-13, windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Prepare OpenTTD ${{ matrix.version }}
+        run: python engine/tools/prepare.py --version "${{ matrix.version }}"
+      - uses: pypa/cibuildwheel@v2.23
+        with:
+          package-dir: engine
+          output-dir: wheelhouse
+        env:
+          CIBW_BUILD: "cp312-*"
+          CIBW_ARCHS_LINUX: x86_64
+          CIBW_SKIP: "*-musllinux_*"
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
+          CIBW_BEFORE_ALL_LINUX: dnf install -y zlib-devel xz-devel lzo-devel
+          CIBW_ENVIRONMENT: CMAKE_BUILD_PARALLEL_LEVEL=4
+          CIBW_TEST_REQUIRES: pytest packaging numpy
+          # the library from this checkout against the freshly built engine
+          CIBW_TEST_COMMAND: pip install --no-deps {project} && pytest -q {project}/tests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.version }}-${{ matrix.os }}
+          path: wheelhouse/*.whl
+
+  sdist:
+    needs: versions
+    strategy:
+      matrix:
+        version: ${{ fromJSON(needs.versions.outputs.list) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python engine/tools/prepare.py --version "${{ matrix.version }}"
+      - run: pipx run build --sdist engine -o dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-sdist-${{ matrix.version }}
+          path: dist/*.tar.gz
