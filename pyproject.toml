@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyttd"
-version = "2.0.0.dev0"
+version = "2.0.0"
 description = "Play OpenTTD from Python: a real OpenTTD engine, driven through the AI Script API"
 readme = "README.md"
 requires-python = ">=3.12"

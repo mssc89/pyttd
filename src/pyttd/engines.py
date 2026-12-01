@@ -4,7 +4,7 @@ pyttd runs a real OpenTTD, built as a Python extension by the pyttd-engine distr
 
     game = pyttd.Game.join("example.org")        # a 15.3 server: runs OpenTTD 15.3
 
-engines other than the installed one are kept in `pyttd.home()/engines/<version>/`, unpacked from the pyttd-engine wheel for this platform. They come from PyPI, or from $PYTTD_ENGINE_INDEX: a directory of wheels, or the base URL of a PyPI-style JSON API
+engines other than the installed one are kept in `pyttd.home()/engines/<version>/`, unpacked from the pyttd-engine wheel for this platform. They come from PyPI, or from $PYTTD_ENGINE_INDEX: a directory of wheels, or the base URL of a simple package index serving PEP 691 JSON, e.g. https://test.pypi.org/simple
 
 one process runs one engine, chosen before the first game starts:
 
@@ -34,7 +34,7 @@ from . import _engine
 __all__ = ["available", "current", "fetch", "locate", "revision_of", "use"]
 
 DISTRIBUTION = "pyttd-engine"
-PYPI = "https://pypi.org/pypi"
+PYPI = "https://pypi.org/simple"
 
 
 def revision_of(package_version: str | Version) -> str:
@@ -113,14 +113,14 @@ def _candidates() -> list[tuple[Version, str, str | None]]:
             _, version, _, _ = parse_wheel_filename(path.name)
             out.append((version, str(path), None))
         return out
-    url = f"{index.rstrip('/')}/{DISTRIBUTION}/json"
-    with urllib.request.urlopen(url, timeout=30) as response:
-        releases = json.load(response)["releases"]
-    for files in releases.values():
-        for f in files:
-            if f["packagetype"] == "bdist_wheel" and not f.get("yanked"):
-                _, version, _, _ = parse_wheel_filename(f["filename"])
-                out.append((version, f["url"], f["digests"].get("sha256")))
+    # the JSON form of the simple index (PEP 691), as pip reads it; PyPI updates it as soon as a release is uploaded
+    request = urllib.request.Request(f"{index.rstrip('/')}/{DISTRIBUTION}/", headers={"Accept": "application/vnd.pypi.simple.v1+json", "User-Agent": "pyttd"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        files = json.load(response)["files"]
+    for f in files:
+        if f["filename"].endswith(".whl") and not f.get("yanked"):
+            _, version, _, _ = parse_wheel_filename(f["filename"])
+            out.append((version, f["url"], f.get("hashes", {}).get("sha256")))
     return out
 
 
