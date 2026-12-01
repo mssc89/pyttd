@@ -165,6 +165,35 @@ void RegisterScriptAPI(nb::module_ &m)
 	m.def("set_agent", [](int company) { SetCurrentAgent(CompanyID(company)); }, nb::arg("company"));
 	m.def("agent_ready", [](int company) { return IsAgentReady(CompanyID(company)); }, nb::arg("company"));
 
+	/* raw-command helpers: raw commands and orders name depots and wagons by IDs that the Script API does not list */
+	m.def("depot_tile", [](int depot) -> int64_t {
+		auto state = LockState();
+		const Depot *d = Depot::GetIfValid(DepotID(depot));
+		return d == nullptr ? -1 : static_cast<int64_t>(d->xy.base());
+	}, nb::arg("depot"), "The tile of a depot by its ID (as in orders), or -1.");
+	m.def("depot_at", [](int64_t tile) -> int {
+		auto state = LockState();
+		if (tile < 0 || static_cast<uint64_t>(tile) >= Map::Size()) return -1;
+		TileIndex t(static_cast<uint32_t>(tile));
+		if (!IsRailDepotTile(t) && !IsRoadDepotTile(t) && !IsShipDepotTile(t)) return -1;
+		return GetDepotIndex(t).base();
+	}, nb::arg("tile"), "The ID of the depot on a tile (as orders name it), or -1; hangars are named by their airport's station.");
+	/* wagons inside a train are in no vehicle list (only primaries and free-chain heads are); this gives the chain */
+	m.def("rail_chain", [](int vehicle) {
+		auto state = LockState();
+		std::vector<int> ids;
+		const Train *t = Train::GetIfValid(VehicleID(vehicle));
+		if (t == nullptr) return ids;
+		for (const Train *u = t->First(); u != nullptr; u = u->GetNextVehicle()) ids.push_back(u->index.base());
+		return ids;
+	}, nb::arg("vehicle"), "The vehicles of a rail vehicle's chain, head first (articulated parts left out), or [].");
+	/* the game shows a player "cannot reach ..." and sends an AI ScriptEventVehicleLost; this is the flag behind both */
+	m.def("vehicle_lost", [](int vehicle) {
+		auto state = LockState();
+		const Vehicle *v = Vehicle::GetIfValid(VehicleID(vehicle));
+		return v != nullptr && v->vehicle_flags.Test(VehicleFlag::PathfinderLost);
+	}, nb::arg("vehicle"), "Whether a vehicle's pathfinder is lost (it cannot reach its destination).");
+
 	RegisterObservations(m);
 
 	m.def("push_scope", &PushScope, nb::arg("kind"));

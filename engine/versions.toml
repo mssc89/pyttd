@@ -7,11 +7,11 @@ url = "https://cdn.openttd.org/opengfx-releases/7.1/opengfx-7.1-all.zip"
 sha256 = "928fcf34efd0719a3560cbab6821d71ce686b6315e8825360fba87a7a94d7846"
 
 [openttd."15.3"]
-package = "15.3.0"
+package = "15.3.1"
 url = "https://cdn.openttd.org/openttd-releases/15.3/openttd-15.3-source.tar.xz"
 sha256 = "5ea21eea7d59c78a42071924ac18c6bc0116088f2e96b14cfee9369175973be7"
 
 [openttd."16.0-RC2"]
-package = "16.0.0rc2"
+package = "16.0.0rc2.post1"
 url = "https://cdn.openttd.org/openttd-releases/16.0-RC2/openttd-16.0-RC2-source.tar.xz"
 sha256 = "1a6fc49387a6e105d93e34d9a906f72601fded2f0a952671963d809bd682f871"

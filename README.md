@@ -46,11 +46,11 @@ A server only accepts clients of its exact OpenTTD version, and pyttd handles th
 
 ## More
 
-- `pyttd.observe`: the map as numpy arrays, and tables of towns, industries, vehicles, stations and finances.
+- `pyttd.observe`: the map as numpy arrays (`tiles`, compact; `features`, full: rail tracks, signals, depots, stations, crossings, road links, terrain, ...), the road and rail networks' connectivity (`network_links`, `network_components`), and tables of towns, industries, vehicles, stations and finances.
 - `pyttd.roads`, `pyttd.rails`: A\* pathfinders with bridges and tunnels, and builders for their paths.
 - `pyttd.record`: every command scripts execute, with decoded arguments and results; `Agent.do_command` issues them again.
 - `pyttd.content`: download Squirrel AIs from BaNaNaS and start them as opponents.
-- `Game`: `new_game`, `load`, `save`, `console`, and `observe_company` (a read-only view of any company).
+- `Game`: `new_game`, `load`, `save`, `console`, `observe_company` (a read-only view of any company), and the IDs raw commands need (`depot_at`, `depot_tile`, `rail_chain`, `vehicle_lost`).
 
 See [`examples/`](examples).
 

@@ -155,6 +155,24 @@ class Game:
         """(x, y) size of the map in tiles"""
         return _openttd.map_size()
 
+    # --- IDs for raw commands (Agent.do_command): orders and some commands name depots and wagons by IDs the Script API does not list ---
+
+    def depot_at(self, tile: int) -> int:
+        """the ID of the depot on a tile, as orders name it, or -1 (hangars are named by their airport's station)"""
+        return _openttd.depot_at(tile)
+
+    def depot_tile(self, depot: int) -> int:
+        """the tile of a depot by its ID, or -1"""
+        return _openttd.depot_tile(depot)
+
+    def rail_chain(self, vehicle: int) -> list[int]:
+        """the vehicle IDs of a train's chain, head first (articulated parts left out); wagons are in no vehicle list. [] for no rail vehicle"""
+        return _openttd.rail_chain(vehicle)
+
+    def vehicle_lost(self, vehicle: int) -> bool:
+        """whether a vehicle's pathfinder is lost: the flag behind the "cannot reach" news and ScriptEventVehicleLost"""
+        return _openttd.vehicle_lost(vehicle)
+
     # --- agents ---
 
     def create_agent(self, *, auto_wait: bool = True) -> Agent:
